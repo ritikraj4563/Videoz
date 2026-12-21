@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DriveStream — Google Drive Video Library</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              950: '#090D16',
+              900: '#0F1623',
+              800: '#161F30',
+              700: '#1E2A40',
+            },
+            accent: {
+              DEFAULT: '#5B82F6',
+              hover: '#4B72E8',
+              soft: 'rgba(91, 130, 246, 0.14)',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #090D16;
+      color: #E8EEF9;
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .video-aspect {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+    }
+    .video-aspect > * {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .line-clamp-1 {
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeInUp 0.2s ease-out both; }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-950 text-slate-100 flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-surface-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <button id="brandBtn" type="button" class="flex items-center gap-2.5 shrink-0 focus:outline-none group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-950/50 group-hover:scale-105 transition-transform">
+          <i data-lucide="play" class="w-4 h-4 text-white fill-white ml-0.5"></i>
+        </div>
+        <div class="text-left hidden sm:block">
+          <div class="text-base font-bold tracking-tight text-white leading-none">DriveStream</div>
+          <div class="text-[11px] text-slate-400 leading-tight mt-0.5">GitHub + Google Drive</div>
+        </div>
+      </button>
+
+      <!-- Search -->
+      <div class="flex-1 max-w-md relative">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search videos, creators, tags..."
+          class="w-full h-9 pl-9 pr-3 rounded-xl bg-surface-900 border border-slate-700/70 text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition"
+        />
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="guideBtn" type="button" class="h-9 px-3 rounded-xl border border-slate-700/80 bg-surface-900 hover:bg-surface-800 text-slate-200 text-sm font-medium flex items-center gap-1.5 transition" title="GitHub & Google Drive Setup Guide">
+          <i data-lucide="github" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Deploy Guide</span>
+        </button>
+        <button id="syncBtn" type="button" class="h-9 px-3 rounded-xl border border-slate-700/80 bg-surface-900 hover:bg-surface-800 text-slate-200 text-sm font-medium flex items-center gap-1.5 transition" title="Export or Import videos.json">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">JSON Data</span>
+        </button>
+        <button id="addVideoBtn" type="button" class="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-blue-950/40 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Add Video</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Compact Toolbar / Filter Row -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div id="categoryBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+        <!-- Category pills injected by JS -->
+      </div>
+
+      <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+        <span id="resultCount" class="text-xs text-slate-400 font-medium whitespace-nowrap">0 videos</span>
+        <select id="sortSelect" aria-label="Sort videos" class="h-8 px-2.5 rounded-lg bg-surface-900 border border-slate-700/80 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="title">Title A–Z</option>
+        </select>
+        <div class="flex items-center rounded-lg bg-surface-900 border border-slate-700/80 p-0.5">
+          <button id="gridViewBtn" type="button" class="p-1.5 rounded-md transition" title="Grid view">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="listViewBtn" type="button" class="p-1.5 rounded-md transition" title="List view">
+            <i data-lucide="list" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sample Data Notice Banner -->
+    <div id="sampleBanner" class="hidden rounded-2xl border border-blue-500/25 bg-blue-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-blue-400 mt-0.5 shrink-0"></i>
+        <p class="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
+          Showing starter demo entries so you can preview the layout. Add your own Google Drive video links, then export <code class="px-1.5 py-0.5 rounded bg-blue-950/60 text-blue-200 text-xs">videos.json</code> for GitHub Pages.
+        </p>
+      </div>
+      <button id="clearSamplesBtn" type="button" class="shrink-0 self-start sm:self-center text-xs font-medium px-3 py-1.5 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/30 text-blue-100 transition">
+        Clear samples
+      </button>
+    </div>
+
+    <!-- Video Gallery Container -->
+    <section id="videoContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Cards injected by JS -->
+    </section>
+
+    <!-- Empty State -->
+    <section id="emptyState" class="hidden py-16 px-4 text-center rounded-2xl border border-dashed border-slate-700/80 bg-surface-900/40">
+      <div class="w-12 h-12 rounded-2xl bg-surface-800 border border-slate-700 flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="film" class="w-6 h-6 text-slate-400"></i>
+      </div>
+      <h2 class="text-base font-semibold text-white">No videos found</h2>
+      <p id="emptyStateText" class="text-sm text-slate-400 mt-1 max-w-md mx-auto">
+        Paste a shareable Google Drive video link to start building your streaming library.
+      </p>
+      <div class="mt-5 flex items-center justify-center gap-3">
+        <button id="emptyAddBtn" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Add First Video
+        </button>
+        <button id="emptyResetFiltersBtn" type="button" class="hidden px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-sm font-medium transition">
+          Reset filters
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="border-t border-slate-800/70 py-5 px-4 sm:px-6 text-center text-xs text-slate-500">
+    DriveStream — Static video catalog built for GitHub Pages with Google Drive streaming embeds.
+  </footer>
+
+  <!-- Video Player Modal -->
+  <div id="playerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface-900 border border-slate-700/80 shadow-2xl animate-fade-in">
+      <!-- Top bar -->
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-slate-800">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="playerCategory" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/20 shrink-0"></span>
+          <span id="playerDate" class="text-xs text-slate-400 truncate"></span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="playerPrevBtn" type="button" class="p-1.5 rounded-lg hover:bg-surface-800 text-slate-300 disabled:opacity-30 transition" title="Previous video">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button id="playerNextBtn" type="button" class="p-1.5 rounded-lg hover:bg-surface-800 text-slate-300 disabled:opacity-30 transition" title="Next video">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+          <button id="closePlayerBtn" type="button" class="p-1.5 rounded-lg hover:bg-surface-800 text-slate-300 ml-1 transition" title="Close player">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stream Embed -->
+      <div class="bg-black">
+        <div class="video-aspect" id="playerEmbedWrapper">
+          <!-- iframe or sample preview injected by JS -->
+        </div>
+      </div>
+
+      <!-- Metadata & Actions -->
+      <div class="p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <h2 id="playerTitle" class="text-lg sm:text-xl font-bold text-white leading-snug"></h2>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+              <span id="playerCreator" class="flex items-center gap-1"></span>
+              <span id="playerDuration" class="flex items-center gap-1"></span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a id="playerDriveLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              Open in Drive
+            </a>
+            <button id="playerCopyIdBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              Copy ID
+            </button>
+            <button id="playerEditBtn" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/30 text-xs font-medium text-blue-200 flex items-center gap-1.5 transition">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              Edit
+            </button>
+            <button id="playerDeleteBtn" type="button" class="px-3 py-1.5 rounded-lg bg-red-600/15 hover:bg-red-600/30 border border-red-500/25 text-xs font-medium text-red-300 flex items-center gap-1.5 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <p id="playerDescription" class="text-sm text-slate-300 leading-relaxed whitespace-pre-line"></p>
+        <div id="playerTags" class="flex flex-wrap gap-1.5"></div>
+
+        <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>Drive File ID: <code id="playerDriveId" class="text-slate-300 bg-surface-800 px-1.5 py-0.5 rounded"></code></span>
+          <span>Tip: Set file sharing in Drive to <strong class="text-slate-300">Anyone with the link → Viewer</strong> for streaming.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Video Modal -->
+  <div id="formModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface-900 border border-slate-700/80 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+        <h2 id="formModalTitle" class="text-base font-bold text-white">Add Google Drive Video</h2>
+        <button id="closeFormBtn" type="button" class="p-1.5 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="videoForm" class="p-5 space-y-4">
+        <input type="hidden" id="videoIdInput" />
+
+        <!-- Google Drive URL -->
+        <div>
+          <label for="driveUrlInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Google Drive Link or File ID <span class="text-red-400">*</span>
+          </label>
+          <input
+            id="driveUrlInput"
+            type="text"
+            required
+            placeholder="https://drive.google.com/file/d/1aBcDeFgHiJk.../view?usp=sharing"
+            class="w-full h-10 px-3 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          />
+          <div id="driveParseStatus" class="mt-1.5 text-xs flex items-center gap-1.5 text-slate-400">
+            <span>Supports /file/d/ID/view, ?id=ID, or raw Drive File ID.</span>
+          </div>
+        </div>
+
+        <!-- Title -->
+        <div>
+          <label for="titleInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Video Title <span class="text-red-400">*</span>
+          </label>
+          <input
+            id="titleInput"
+            type="text"
+            required
+            maxlength="120"
+            placeholder="e.g., React Hooks Crash Course"
+            class="w-full h-10 px-3 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          />
+        </div>
+
+        <!-- Category & Duration -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="categoryInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Category</label>
+            <select id="categoryInput" class="w-full h-10 px-3 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="Tutorials">Tutorials</option>
+              <option value="Demos">Demos</option>
+              <option value="Talks">Talks</option>
+              <option value="Vlogs">Vlogs</option>
+              <option value="Music">Music</option>
+              <option value="Movies">Movies</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="durationInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Duration (optional)</label>
+            <input
+              id="durationInput"
+              type="text"
+              placeholder="e.g., 14:25"
+              class="w-full h-10 px-3 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+        </div>
+
+        <!-- Creator & Tags -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="creatorInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Creator / Author</label>
+            <input
+              id="creatorInput"
+              type="text"
+              placeholder="e.g., Alex Rivera"
+              class="w-full h-10 px-3 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label for="tagsInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Tags (comma-separated)</label>
+            <input
+              id="tagsInput"
+              type="text"
+              placeholder="webdev, guide, 1080p"
+              class="w-full h-10 px-3 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label for="descriptionInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Description / Notes</label>
+          <textarea
+            id="descriptionInput"
+            rows="3"
+            placeholder="Summarize what viewers will watch, timestamps, or notes..."
+            class="w-full p-3 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-y"
+          ></textarea>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button id="cancelFormBtn" type="button" class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-sm font-medium text-slate-200 transition">
+            Cancel
+          </button>
+          <button id="saveVideoBtn" type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-950/40 transition">
+            Save Video
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- JSON Export / Import Modal -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-900 border border-slate-700/80 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="database" class="w-4 h-4 text-blue-400"></i>
+          <h2 class="text-base font-bold text-white">GitHub Data Sync (<code class="text-blue-300 text-sm">videos.json</code>)</h2>
+        </div>
+        <button id="closeSyncBtn" type="button" class="p-1.5 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Since GitHub Pages hosts static files, changes you add here are saved in your browser. To publish them for all visitors, export <code class="px-1.5 py-0.5 rounded bg-surface-800 text-blue-300 text-xs">videos.json</code> and commit it to the same GitHub folder as <code class="px-1.5 py-0.5 rounded bg-surface-800 text-blue-300 text-xs">index.html</code>.
+        </p>
+
+        <!-- Export Controls -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="downloadJsonBtn" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Download videos.json
+          </button>
+          <button id="copyJsonBtn" type="button" class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-sm font-medium flex items-center gap-1.5 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            Copy JSON
+          </button>
+          <label class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-sm font-medium flex items-center gap-1.5 cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            Import File
+            <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Preview / Paste Area -->
+        <div>
+          <label for="jsonTextarea" class="block text-xs font-semibold text-slate-300 mb-1.5">Current Catalog JSON (edit or paste to import)</label>
+          <textarea id="jsonTextarea" rows="8" spellcheck="false" class="w-full p-3 rounded-xl bg-surface-950 border border-slate-700 font-mono text-xs text-blue-200 focus:outline-none focus:border-blue-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <button id="loadDemoBtn" type="button" class="text-xs text-slate-400 hover:text-slate-200 underline transition">
+            Restore sample videos
+          </button>
+          <button id="applyJsonBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+            Apply Pasted JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Pages & Google Drive Setup Guide Modal -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-900 border border-slate-700/80 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="github" class="w-4 h-4 text-blue-400"></i>
+          <h2 class="text-base font-bold text-white">Host on GitHub Pages + Stream from Drive</h2>
+        </div>
+        <button id="closeGuideBtn" type="button" class="p-1.5 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 text-sm text-slate-300 leading-relaxed">
+        <div class="space-y-2">
+          <h3 class="text-white font-semibold flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">1</span>
+            Prepare your video on Google Drive
+          </h3>
+          <p class="pl-7 text-slate-400">
+            Upload your <code class="text-slate-200">.mp4</code> / <code class="text-slate-200">.webm</code> video to Google Drive. Right-click it → <strong class="text-slate-200">Share</strong> → change General Access to <strong class="text-slate-200">Anyone with the link (Viewer)</strong>. Copy the share link.
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-white font-semibold flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">2</span>
+            Publish this file to GitHub Pages
+          </h3>
+          <p class="pl-7 text-slate-400">
+            Create a public GitHub repository, rename this HTML file to <code class="text-slate-200">index.html</code>, and upload it to the root folder. Go to <strong class="text-slate-200">Settings → Pages</strong>, select branch <code class="text-slate-200">main</code> / <code class="text-slate-200">/ (root)</code>, and click Save.
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-white font-semibold flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">3</span>
+            Share your video list with everyone
+          </h3>
+          <p class="pl-7 text-slate-400">
+            Add videos using the <strong class="text-slate-200">+ Add Video</strong> button, open <strong class="text-slate-200">JSON Data</strong>, download <code class="text-slate-200">videos.json</code>, and upload it beside <code class="text-slate-200">index.html</code> in your GitHub repo. DriveStream automatically loads <code class="text-slate-200">./videos.json</code> when hosted.
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs text-amber-200/90 space-y-1">
+          <div class="font-semibold text-amber-200">Google Drive streaming notes</div>
+          <p>Large videos take a few minutes after upload for Google to finish processing. Private Drive files only play for logged-in accounts with access. Very high-traffic public sites can hit Google Drive's daily view quota.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-surface-900 border border-slate-700/80 p-5 space-y-4 shadow-2xl animate-fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-red-500/15 border border-red-500/25 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-4 h-4 text-red-400"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-white">Delete video entry?</h3>
+          <p id="confirmMessage" class="text-xs text-slate-400 mt-1">This removes the entry from your catalog. Your file on Google Drive will not be affected.</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelConfirmBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+          Cancel
+        </button>
+        <button id="okConfirmBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-semibold text-white transition">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[70] hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-800 border border-slate-600/80 text-xs sm:text-sm text-white shadow-xl">
+    <i id="toastIcon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'drivestream_videos_v1';
+    const CATEGORIES = ['All', 'Tutorials', 'Demos', 'Talks', 'Vlogs', 'Music', 'Movies', 'Other'];
+
+    const GRADIENTS = {
+      Tutorials: 'from-blue-600/40 via-indigo-900/60 to-surface-950',
+      Demos: 'from-cyan-600/35 via-slate-900/70 to-surface-950',
+      Talks: 'from-violet-600/35 via-purple-950/60 to-surface-950',
+      Vlogs: 'from-amber-600/30 via-orange-950/60 to-surface-950',
+      Music: 'from-pink-600/35 via-rose-950/60 to-surface-950',
+      Movies: 'from-emerald-600/30 via-teal-950/60 to-surface-950',
+      Other: 'from-slate-600/35 via-slate-900/70 to-surface-950',
+    };
+
+    const SAMPLE_VIDEOS = [
+      {
+        id: 'sample-1',
+        driveId: 'DEMO_REPLACE_WITH_DRIVE_ID_1',
+        title: 'How to Share & Stream a Google Drive Video',
+        description: 'Sample entry showing how tutorials look in DriveStream. Replace this with your own Google Drive share link via the Edit button or add a new entry.',
+        category: 'Tutorials',
+        creator: 'DriveStream Guide',
+        duration: '04:18',
+        tags: ['setup', 'gdrive', 'github-pages'],
+        addedAt: '2026-12-18T10:00:00.000Z',
+        isSample: true
+      },
+      {
+        id: 'sample-2',
+        driveId: 'DEMO_REPLACE_WITH_DRIVE_ID_2',
+        title: 'Product Launch Demo Walkthrough',
+        description: 'A starter demo card demonstrating metadata display, tag filtering, and the responsive theater modal. Export videos.json to publish your real lineup.',
+        category: 'Demos',
+        creator: 'Team Showcase',
+        duration: '08:42',
+        tags: ['demo', 'product', '1080p'],
+        addedAt: '2026-12-19T14:30:00.000Z',
+        isSample: true
+      },
+      {
+        id: 'sample-3',
+        driveId: 'DEMO_REPLACE_WITH_DRIVE_ID_3',
+        title: 'Weekend Mountains Trip Highlight Reel',
+        description: 'Sample vlog entry. DriveStream parses standard share URLs, open?id= URLs, or bare Google Drive File IDs and embeds them cleanly for playback.',
+        category: 'Vlogs',
+        creator: 'Travel Log',
+        duration: '11:05',
+        tags: ['travel', 'vlog', '4k'],
+        addedAt: '2026-12-20T09:15:00.000Z',
+        isSample: true
+      }
+    ];
+
+    // State
+    let videos = [];
+    let selectedCategory = 'All';
+    let searchQuery = '';
+    let sortBy = 'newest';
+    let viewMode = 'grid'; // 'grid' | 'list'
+    let activeVideoId = null;
+    let pendingDeleteId = null;
+    let toastTimer = null;
+
+    // Elements
+    const videoContainer = document.getElementById('videoContainer');
+    const emptyState = document.getElementById('emptyState');
+    const emptyStateText = document.getElementById('emptyStateText');
+    const emptyResetFiltersBtn = document.getElementById('emptyResetFiltersBtn');
+    const categoryBar = document.getElementById('categoryBar');
+    const resultCount = document.getElementById('resultCount');
+    const sampleBanner = document.getElementById('sampleBanner');
+    const searchInput = document.getElementById('searchInput');
+    const sortSelect = document.getElementById('sortSelect');
+    const gridViewBtn = document.getElementById('gridViewBtn');
+    const listViewBtn = document.getElementById('listViewBtn');
+
+    // Modals
+    const playerModal = document.getElementById('playerModal');
+    const formModal = document.getElementById('formModal');
+    const syncModal = document.getElementById('syncModal');
+    const guideModal = document.getElementById('guideModal');
+    const confirmModal = document.getElementById('confirmModal');
+
+    // Form Elements
+    const videoForm = document.getElementById('videoForm');
+    const formModalTitle = document.getElementById('formModalTitle');
+    const videoIdInput = document.getElementById('videoIdInput');
+    const driveUrlInput = document.getElementById('driveUrlInput');
+    const driveParseStatus = document.getElementById('driveParseStatus');
+    const titleInput = document.getElementById('titleInput');
+    const categoryInput = document.getElementById('categoryInput');
+    const durationInput = document.getElementById('durationInput');
+    const creatorInput = document.getElementById('creatorInput');
+    const tagsInput = document.getElementById('tagsInput');
+    const descriptionInput = document.getElementById('descriptionInput');
+
+    // Utility: Extract Google Drive File ID
+    function extractDriveId(input) {
+      if (!input) return null;
+      const trimmed = input.trim();
+      if (!trimmed) return null;
+
+      // Match /file/d/<id>, /d/<id>, ?id=<id>, &id=<id>
+      const patterns = [
+        /\/file\/d\/([a-zA-Z0-9_-]{10,})/,
+        /\/d\/([a-zA-Z0-9_-]{10,})/,
+        /[?&]id=([a-zA-Z0-9_-]{10,})/,
+        /^([a-zA-Z0-9_-]{20,})$/
+      ];
+      for (const re of patterns) {
+        const match = trimmed.match(re);
+        if (match && match[1]) return match[1];
+      }
+      return null;
+    }
+
+    function isSampleId(driveId) {
+      return !driveId || driveId.startsWith('DEMO_REPLACE_');
+    }
+
+    function getPreviewUrl(driveId) {
+      return `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
+    }
+
+    function getViewUrl(driveId) {
+      return `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/view`;
+    }
+
+    function getThumbnailUrl(driveId) {
+      return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w800`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      } catch {
+        return '';
+      }
+    }
+
+    function generateId() {
+      return 'vid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastText');
+      text.textContent = message;
+      icon.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle-2');
+      icon.className = isError ? 'w-4 h-4 text-red-400 shrink-0' : 'w-4 h-4 text-emerald-400 shrink-0';
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      lucide.createIcons();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function copyText(text, label = 'Copied to clipboard') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(label);
+      } catch {
+        showToast('Could not copy automatically', true);
+      }
+    }
+
+    // Persistence
+    function saveVideos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(videos));
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    function loadLocalVideos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      return null;
+    }
+
+    async function initData() {
+      const local = loadLocalVideos();
+      if (local !== null) {
+        videos = local;
+      } else {
+        videos = SAMPLE_VIDEOS.map(v => ({ ...v }));
+      }
+      renderAll();
+
+      // When hosted on GitHub Pages (http/https), optionally merge/load ./videos.json if present
+      if (window.location.protocol === 'https:' && window.location.hostname.endsWith('github.io')) {
+        try {
+          const res = await fetch('./videos.json', { cache: 'no-store' });
+          if (res.ok) {
+            const remote = await res.json();
+            if (Array.isArray(remote) && remote.length > 0 && (local === null || videos.every(v => v.isSample))) {
+              videos = remote;
+              saveVideos();
+              renderAll();
+            }
+          }
+        } catch {
+          // Silently stay on local/sample catalog
+        }
+      }
+    }
+
+    // Filtering & Sorting
+    function getFilteredVideos() {
+      const q = searchQuery.trim().toLowerCase();
+      let list = videos.filter(v => {
+        if (selectedCategory !== 'All' && v.category !== selectedCategory) return false;
+        if (!q) return true;
+        const haystack = [
+          v.title,
+          v.description,
+          v.creator,
+          v.category,
+          (v.tags || []).join(' ')
+        ].join(' ').toLowerCase();
+        return haystack.includes(q);
+      });
+
+      list = [...list];
+      if (sortBy === 'newest') {
+        list.sort((a, b) => new Date(b.addedAt || 0) - new Date(a.addedAt || 0));
+      } else if (sortBy === 'oldest') {
+        list.sort((a, b) => new Date(a.addedAt || 0) - new Date(b.addedAt || 0));
+      } else if (sortBy === 'title') {
+        list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+      }
+      return list;
+    }
+
+    // Render Category Pills
+    function renderCategories() {
+      const counts = { All: videos.length };
+      for (const v of videos) {
+        const c = v.category || 'Other';
+        counts[c] = (counts[c] || 0) + 1;
+      }
+
+      categoryBar.innerHTML = CATEGORIES.filter(c => c === 'All' || counts[c] > 0 || c === selectedCategory).map(cat => {
+        const active = cat === selectedCategory;
+        const count = counts[cat] || 0;
+        return `
+          <button type="button" data-category="${escapeHtml(cat)}"
+            class="shrink-0 h-8 px-3 rounded-full text-xs font-medium flex items-center gap-1.5 border transition ${
+              active
+                ? 'bg-blue-600 border-blue-500 text-white shadow-sm'
+                : 'bg-surface-900 border-slate-700/80 text-slate-300 hover:bg-surface-800 hover:text-white'
+            }">
+            <span>${escapeHtml(cat)}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${active ? 'bg-blue-500/50 text-white' : 'bg-surface-800 text-slate-400'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderViewToggle() {
+      const activeCls = 'bg-blue-600 text-white';
+      const inactiveCls = 'text-slate-400 hover:text-white';
+      gridViewBtn.className = `p-1.5 rounded-md transition ${viewMode === 'grid' ? activeCls : inactiveCls}`;
+      listViewBtn.className = `p-1.5 rounded-md transition ${viewMode === 'list' ? activeCls : inactiveCls}`;
+    }
+
+    function renderThumbnailInner(v) {
+      const grad = GRADIENTS[v.category] || GRADIENTS.Other;
+      const sample = isSampleId(v.driveId);
+      const imgHtml = sample ? '' : `
+        <img
+          src="${escapeHtml(getThumbnailUrl(v.driveId))}"
+          alt="${escapeHtml(v.title)}"
+          loading="lazy"
+          onerror="this.style.display='none'"
+          class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />`;
+
+      return `
+        <div class="w-full h-full bg-gradient-to-br ${grad} flex items-center justify-center relative overflow-hidden">
+          ${imgHtml}
+          <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"></div>
+          <div class="relative z-10 w-12 h-12 rounded-full bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center group-hover:bg-blue-600 group-hover:border-blue-400 group-hover:scale-110 transition-all shadow-lg">
+            <i data-lucide="play" class="w-5 h-5 text-white fill-white ml-0.5"></i>
+          </div>
+          ${v.duration ? `<span class="absolute bottom-2.5 right-2.5 z-10 px-2 py-0.5 rounded-md bg-black/80 text-[11px] font-semibold text-white">${escapeHtml(v.duration)}</span>` : ''}
+          ${sample ? `<span class="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-blue-500/80 text-[10px] font-semibold uppercase tracking-wide text-white">Sample</span>` : ''}
+        </div>
+      `;
+    }
+
+    function renderVideos() {
+      const list = getFilteredVideos();
+      resultCount.textContent = `${list.length} ${list.length === 1 ? 'video' : 'videos'}`;
+
+      const hasSamples = videos.some(v => v.isSample);
+      sampleBanner.classList.toggle('hidden', !hasSamples);
+
+      if (list.length === 0) {
+        videoContainer.innerHTML = '';
+        videoContainer.className = 'hidden';
+        emptyState.classList.remove('hidden');
+        const hasFilters = selectedCategory !== 'All' || searchQuery.trim() !== '';
+        emptyStateText.textContent = hasFilters
+          ? 'No videos match your current search or category filter.'
+          : 'Paste a shareable Google Drive video link to start building your streaming library.';
+        emptyResetFiltersBtn.classList.toggle('hidden', !hasFilters);
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      if (viewMode === 'grid') {
+        videoContainer.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
+        videoContainer.innerHTML = list.map(v => `
+          <article class="group rounded-2xl bg-surface-900 border border-slate-800/90 hover:border-slate-600 overflow-hidden flex flex-col transition-all hover:shadow-xl hover:shadow-black/40">
+            <button type="button" data-play="${escapeHtml(v.id)}" class="video-aspect w-full text-left focus:outline-none cursor-pointer">
+              ${renderThumbnailInner(v)}
+            </button>
+            <div class="p-4 flex-1 flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <button type="button" data-play="${escapeHtml(v.id)}" class="text-left focus:outline-none flex-1 min-w-0">
+                  <h3 class="text-sm sm:text-[15px] font-semibold text-white group-hover:text-blue-300 transition line-clamp-2 leading-snug">${escapeHtml(v.title)}</h3>
+                </button>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-edit="${escapeHtml(v.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800 transition" title="Edit video">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" data-delete="${escapeHtml(v.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-surface-800 transition" title="Delete video">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              ${v.description ? `<p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(v.description)}</p>` : ''}
+              <div class="mt-auto pt-2 flex items-center justify-between gap-2 border-t border-slate-800/70">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded-md bg-surface-800 text-[11px] font-medium text-blue-300 shrink-0">${escapeHtml(v.category || 'Other')}</span>
+                  ${v.creator ? `<span class="text-[11px] text-slate-400 truncate">${escapeHtml(v.creator)}</span>` : ''}
+                </div>
+                <span class="text-[11px] text-slate-500 shrink-0">${formatDate(v.addedAt)}</span>
+              </div>
+            </div>
+          </article>
+        `).join('');
+      } else {
+        videoContainer.className = 'flex flex-col gap-3';
+        videoContainer.innerHTML = list.map(v => `
+          <article class="group rounded-2xl bg-surface-900 border border-slate-800/90 hover:border-slate-600 p-3 flex flex-col sm:flex-row gap-4 transition">
+            <button type="button" data-play="${escapeHtml(v.id)}" class="w-full sm:w-56 shrink-0 rounded-xl overflow-hidden focus:outline-none">
+              <div class="video-aspect">${renderThumbnailInner(v)}</div>
+            </button>
+            <div class="flex-1 min-w-0 flex flex-col justify-between gap-2 py-0.5">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <button type="button" data-play="${escapeHtml(v.id)}" class="text-left focus:outline-none">
+                    <h3 class="text-base font-semibold text-white group-hover:text-blue-300 transition line-clamp-1">${escapeHtml(v.title)}</h3>
+                  </button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-edit="${escapeHtml(v.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800 transition" title="Edit video">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" data-delete="${escapeHtml(v.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-surface-800 transition" title="Delete video">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+                ${v.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">${escapeHtml(v.description)}</p>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                <span class="px-2 py-0.5 rounded-md bg-surface-800 text-[11px] font-medium text-blue-300">${escapeHtml(v.category || 'Other')}</span>
+                ${v.creator ? `<span>${escapeHtml(v.creator)}</span>` : ''}
+                ${v.addedAt ? `<span class="text-slate-500">• ${formatDate(v.addedAt)}</span>` : ''}
+                ${(v.tags || []).slice(0, 3).map(t => `<span class="text-[11px] text-slate-500">#${escapeHtml(t)}</span>`).join('')}
+              </div>
+            </div>
+          </article>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderCategories();
+      renderViewToggle();
+      renderVideos();
+    }
+
+    // Modal Helpers
+    function openModal(el) {
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeModal(el) {
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      if ([playerModal, formModal, syncModal, guideModal, confirmModal].every(m => m.classList.contains('hidden'))) {
+        document.body.style.overflow = '';
+      }
+    }
+
+    // Player Modal
+    function openPlayer(id) {
+      const list = getFilteredVideos();
+      const video = videos.find(v => v.id === id);
+      if (!video) return;
+      activeVideoId = id;
+
+      document.getElementById('playerCategory').textContent = video.category || 'Other';
+      document.getElementById('playerDate').textContent = video.addedAt ? `Added ${formatDate(video.addedAt)}` : '';
+      document.getElementById('playerTitle').textContent = video.title;
+      document.getElementById('playerCreator').innerHTML = video.creator
+        ? `<i data-lucide="user" class="w-3.5 h-3.5"></i> ${escapeHtml(video.creator)}`
+        : '';
+      document.getElementById('playerDuration').innerHTML = video.duration
+        ? `<i data-lucide="clock" class="w-3.5 h-3.5"></i> ${escapeHtml(video.duration)}`
+        : '';
+      document.getElementById('playerDescription').textContent = video.description || 'No description added yet.';
+      document.getElementById('playerDriveId').textContent = video.driveId;
+
+      const tagsEl = document.getElementById('playerTags');
+      tagsEl.innerHTML = (video.tags || []).map(tag =>
+        `<span class="px-2.5 py-0.5 rounded-full bg-surface-800 border border-slate-700/80 text-xs text-slate-300">#${escapeHtml(tag)}</span>`
+      ).join('');
+
+      const driveLink = document.getElementById('playerDriveLink');
+      const embedWrapper = document.getElementById('playerEmbedWrapper');
+
+      if (isSampleId(video.driveId)) {
+        driveLink.classList.add('opacity-50', 'pointer-events-none');
+        driveLink.href = '#';
+        embedWrapper.innerHTML = `
+          <div class="w-full h-full bg-gradient-to-br from-slate-900 via-blue-950/60 to-surface-950 flex flex-col items-center justify-center p-6 text-center gap-3">
+            <div class="w-14 h-14 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+              <i data-lucide="hard-drive" class="w-7 h-7 text-blue-400"></i>
+            </div>
+            <div class="max-w-md space-y-1">
+              <h3 class="text-base font-semibold text-white">Starter Demo Entry</h3>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Click <strong class="text-white">Edit</strong> below and paste a real Google Drive video share link to stream it right here.
+              </p>
+            </div>
+          </div>
+        `;
+      } else {
+        driveLink.classList.remove('opacity-50', 'pointer-events-none');
+        driveLink.href = getViewUrl(video.driveId);
+        embedWrapper.innerHTML = `
+          <iframe
+            src="${escapeHtml(getPreviewUrl(video.driveId))}"
+            allow="autoplay; fullscreen"
+            allowfullscreen
+            class="w-full h-full border-0"
+            title="${escapeHtml(video.title)}"
+          ></iframe>
+        `;
+      }
+
+      const idx = list.findIndex(v => v.id === id);
+      document.getElementById('playerPrevBtn').disabled = idx <= 0;
+      document.getElementById('playerNextBtn').disabled = idx === -1 || idx >= list.length - 1;
+
+      openModal(playerModal);
+    }
+
+    function closePlayer() {
+      document.getElementById('playerEmbedWrapper').innerHTML = '';
+      activeVideoId = null;
+      closeModal(playerModal);
+    }
+
+    // Add/Edit Modal
+    function openAddForm() {
+      videoForm.reset();
+      videoIdInput.value = '';
+      formModalTitle.textContent = 'Add Google Drive Video';
+      updateDriveParseStatus('');
+      openModal(formModal);
+      setTimeout(() => driveUrlInput.focus(), 50);
+    }
+
+    function openEditForm(id) {
+      const video = videos.find(v => v.id === id);
+      if (!video) return;
+      videoIdInput.value = video.id;
+      driveUrlInput.value = isSampleId(video.driveId) ? '' : getViewUrl(video.driveId);
+      titleInput.value = video.title || '';
+      categoryInput.value = video.category || 'Tutorials';
+      durationInput.value = video.duration || '';
+      creatorInput.value = video.creator || '';
+      tagsInput.value = (video.tags || []).join(', ');
+      descriptionInput.value = video.description || '';
+      formModalTitle.textContent = 'Edit Video Entry';
+      updateDriveParseStatus(driveUrlInput.value);
+      openModal(formModal);
+    }
+
+    function updateDriveParseStatus(val) {
+      const trimmed = (val || '').trim();
+      if (!trimmed) {
+        driveParseStatus.className = 'mt-1.5 text-xs flex items-center gap-1.5 text-slate-400';
+        driveParseStatus.innerHTML = '<span>Supports /file/d/ID/view, ?id=ID, or raw Drive File ID.</span>';
+        return;
+      }
+      const parsed = extractDriveId(trimmed);
+      if (parsed) {
+        driveParseStatus.className = 'mt-1.5 text-xs flex items-center gap-1.5 text-emerald-400';
+        driveParseStatus.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i><span>Detected Drive ID: <code class="bg-emerald-950/60 px-1.5 py-0.5 rounded">${escapeHtml(parsed)}</code></span>`;
+      } else {
+        driveParseStatus.className = 'mt-1.5 text-xs flex items-center gap-1.5 text-amber-400';
+        driveParseStatus.innerHTML = '<i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0"></i><span>Paste a valid Google Drive share link or file ID (20+ chars).</span>';
+      }
+      lucide.createIcons();
+    }
+
+    // Delete Confirmation
+    function requestDelete(id) {
+      const video = videos.find(v => v.id === id);
+      if (!video) return;
+      pendingDeleteId = id;
+      document.getElementById('confirmMessage').textContent =
+        `Remove "${video.title}" from your library? Your actual file in Google Drive will not be touched.`;
+      openModal(confirmModal);
+    }
+
+    // Sync Modal
+    function openSyncModal() {
+      document.getElementById('jsonTextarea').value = JSON.stringify(videos, null, 2);
+      openModal(syncModal);
+    }
+
+    function downloadVideosJson() {
+      const data = JSON.stringify(videos, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'videos.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded videos.json');
+    }
+
+    // Event Listeners
+    document.getElementById('brandBtn').addEventListener('click', () => {
+      selectedCategory = 'All';
+      searchQuery = '';
+      searchInput.value = '';
+      renderAll();
+    });
+
+    document.getElementById('addVideoBtn').addEventListener('click', openAddForm);
+    document.getElementById('emptyAddBtn').addEventListener('click', openAddForm);
+    document.getElementById('guideBtn').addEventListener('click', () => openModal(guideModal));
+    document.getElementById('syncBtn').addEventListener('click', openSyncModal);
+
+    document.getElementById('closeFormBtn').addEventListener('click', () => closeModal(formModal));
+    document.getElementById('cancelFormBtn').addEventListener('click', () => closeModal(formModal));
+    document.getElementById('closePlayerBtn').addEventListener('click', closePlayer);
+    document.getElementById('closeSyncBtn').addEventListener('click', () => closeModal(syncModal));
+    document.getElementById('closeGuideBtn').addEventListener('click', () => closeModal(guideModal));
+    document.getElementById('cancelConfirmBtn').addEventListener('click', () => {
+      pendingDeleteId = null;
+      closeModal(confirmModal);
+    });
+
+    document.getElementById('okConfirmBtn').addEventListener('click', () => {
+      if (!pendingDeleteId) return;
+      videos = videos.filter(v => v.id !== pendingDeleteId);
+      saveVideos();
+      if (activeVideoId === pendingDeleteId) closePlayer();
+      pendingDeleteId = null;
+      closeModal(confirmModal);
+      renderAll();
+      showToast('Video removed from catalog');
+    });
+
+    document.getElementById('clearSamplesBtn').addEventListener('click', () => {
+      videos = videos.filter(v => !v.isSample);
+      saveVideos();
+      renderAll();
+      showToast('Starter demo entries cleared');
+    });
+
+    document.getElementById('emptyResetFiltersBtn').addEventListener('click', () => {
+      selectedCategory = 'All';
+      searchQuery = '';
+      searchInput.value = '';
+      renderAll();
+    });
+
+    searchInput.addEventListener('input', e => {
+      searchQuery = e.target.value;
+      renderVideos();
+    });
+
+    sortSelect.addEventListener('change', e => {
+      sortBy = e.target.value;
+      renderVideos();
+    });
+
+    gridViewBtn.addEventListener('click', () => {
+      viewMode = 'grid';
+      renderViewToggle();
+      renderVideos();
+    });
+
+    listViewBtn.addEventListener('click', () => {
+      viewMode = 'list';
+      renderViewToggle();
+      renderVideos();
+    });
+
+    categoryBar.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-category]');
+      if (!btn) return;
+      selectedCategory = btn.getAttribute('data-category');
+      renderCategories();
+      renderVideos();
+    });
+
+    videoContainer.addEventListener('click', e => {
+      const playBtn = e.target.closest('[data-play]');
+      const editBtn = e.target.closest('[data-edit]');
+      const delBtn = e.target.closest('[data-delete]');
+      if (editBtn) {
+        e.stopPropagation();
+        openEditForm(editBtn.getAttribute('data-edit'));
+      } else if (delBtn) {
+        e.stopPropagation();
+        requestDelete(delBtn.getAttribute('data-delete'));
+      } else if (playBtn) {
+        openPlayer(playBtn.getAttribute('data-play'));
+      }
+    });
+
+    // Player navigation & actions
+    document.getElementById('playerPrevBtn').addEventListener('click', () => {
+      const list = getFilteredVideos();
+      const idx = list.findIndex(v => v.id === activeVideoId);
+      if (idx > 0) openPlayer(list[idx - 1].id);
+    });
+
+    document.getElementById('playerNextBtn').addEventListener('click', () => {
+      const list = getFilteredVideos();
+      const idx = list.findIndex(v => v.id === activeVideoId);
+      if (idx !== -1 && idx < list.length - 1) openPlayer(list[idx + 1].id);
+    });
+
+    document.getElementById('playerCopyIdBtn').addEventListener('click', () => {
+      const video = videos.find(v => v.id === activeVideoId);
+      if (video) copyText(video.driveId, 'Drive File ID copied');
+    });
+
+    document.getElementById('playerEditBtn').addEventListener('click', () => {
+      const id = activeVideoId;
+      closePlayer();
+      if (id) openEditForm(id);
+    });
+
+    document.getElementById('playerDeleteBtn').addEventListener('click', () => {
+      if (activeVideoId) requestDelete(activeVideoId);
+    });
+
+    // Form live parsing & submit
+    driveUrlInput.addEventListener('input', e => updateDriveParseStatus(e.target.value));
+
+    videoForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const driveId = extractDriveId(driveUrlInput.value);
+      if (!driveId) {
+        showToast('Please enter a valid Google Drive link or File ID', true);
+        driveUrlInput.focus();
+        return;
+      }
+
+      const title = titleInput.value.trim();
+      if (!title) {
+        showToast('Please enter a video title', true);
+        titleInput.focus();
+        return;
+      }
+
+      const tags = tagsInput.value
+        .split(',')
+        .map(t => t.trim().replace(/^#/, ''))
+        .filter(Boolean);
+
+      const editId = videoIdInput.value;
+      if (editId) {
+        const idx = videos.findIndex(v => v.id === editId);
+        if (idx !== -1) {
+          videos[idx] = {
+            ...videos[idx],
+            driveId,
+            title,
+            category: categoryInput.value,
+            duration: durationInput.value.trim(),
+            creator: creatorInput.value.trim(),
+            tags,
+            description: descriptionInput.value.trim(),
+            isSample: false
+          };
+          showToast('Video updated');
+        }
+      } else {
+        videos.unshift({
+          id: generateId(),
+          driveId,
+          title,
+          category: categoryInput.value,
+          duration: durationInput.value.trim(),
+          creator: creatorInput.value.trim(),
+          tags,
+          description: descriptionInput.value.trim(),
+          addedAt: new Date().toISOString(),
+          isSample: false
+        });
+        showToast('Video added to library');
+      }
+
+      saveVideos();
+      closeModal(formModal);
+      renderAll();
+    });
+
+    // Sync controls
+    document.getElementById('downloadJsonBtn').addEventListener('click', downloadVideosJson);
+    document.getElementById('copyJsonBtn').addEventListener('click', () => {
+      copyText(document.getElementById('jsonTextarea').value, 'videos.json copied');
+    });
+
+    document.getElementById('applyJsonBtn').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(document.getElementById('jsonTextarea').value);
+        if (!Array.isArray(parsed)) throw new Error('Expected an array of videos');
+        const cleaned = parsed.filter(v => v && v.title && v.driveId).map(v => ({
+          id: v.id || generateId(),
+          driveId: extractDriveId(v.driveId) || String(v.driveId),
+          title: String(v.title),
+          description: v.description ? String(v.description) : '',
+          category: v.category ? String(v.category) : 'Other',
+          creator: v.creator ? String(v.creator) : '',
+          duration: v.duration ? String(v.duration) : '',
+          tags: Array.isArray(v.tags) ? v.tags.map(String) : [],
+          addedAt: v.addedAt || new Date().toISOString(),
+          isSample: Boolean(v.isSample)
+        }));
+        videos = cleaned;
+        saveVideos();
+        closeModal(syncModal);
+        renderAll();
+        showToast(`Imported ${cleaned.length} videos`);
+      } catch (err) {
+        showToast('Invalid JSON format. Please check and try again.', true);
+      }
+    });
+
+    document.getElementById('importFileInput').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById('jsonTextarea').value = String(ev.target?.result || '');
+        showToast('Loaded file — click Apply Pasted JSON to import');
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('loadDemoBtn').addEventListener('click', () => {
+      document.getElementById('jsonTextarea').value = JSON.stringify(SAMPLE_VIDEOS, null, 2);
+      showToast('Sample JSON loaded in editor');
+    });
+
+    // Backdrop clicks & Escape key
+    [playerModal, formModal, syncModal, guideModal, confirmModal].forEach(modal => {
+      modal.addEventListener('click', e => {
+        if (e.target === modal) {
+          if (modal === playerModal) closePlayer();
+          else closeModal(modal);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (!confirmModal.classList.contains('hidden')) closeModal(confirmModal);
+      else if (!playerModal.classList.contains('hidden')) closePlayer();
+      else if (!formModal.classList.contains('hidden')) closeModal(formModal);
+      else if (!syncModal.classList.contains('hidden')) closeModal(syncModal);
+      else if (!guideModal.classList.contains('hidden')) closeModal(guideModal);
+    });
+
+    // Start
+    initData();
+  </script>
+</body>
+</html>
